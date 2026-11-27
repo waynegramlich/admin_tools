@@ -9,6 +9,7 @@ Code's help.  Each one explains itself at the top of the file.
 | `backup.sh` | Backs up the whole system disk to a USB stick with `rsync`, showing progress. |
 | `bin/90-wifi-mode` | NetworkManager dispatcher script: runs a Wi-Fi hotspot while a wired connection is up. |
 | `bin/display-layout` | Mirrors the laptop panel and an HDMI monitor on KDE Plasma under X11 (does nothing on Wayland). |
+| `bin/controller-sudo` | `sudo controller-sudo enable` lets you use `sudo` without a password while another machine drives an upgrade over `ssh`; `disable` takes it away again. |
 | `sshd-key-only.conf` | SSH server settings that allow keys only, never passwords. |
 
 ## `run_claude`
@@ -49,7 +50,8 @@ names in the environment variables `UPGRADE_TARGET` and
   runs as root.
 
 For Claude to do the work, `sudo` on TARGET has to work without a
-password (a file in `/etc/sudoers.d/`, removed again afterwards), and
+password (`sudo bin/controller-sudo enable` on TARGET, and `disable`
+afterwards), and
 `tmux` there keeps long jobs running if the connection drops.
 
 ## License

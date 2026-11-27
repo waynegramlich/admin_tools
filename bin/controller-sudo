@@ -1,0 +1,72 @@
+#!/bin/bash
+# controller-sudo: let the user who runs it use `sudo` without a
+# password, for the length of an upgrade driven from another machine
+# (CONTROLLER) over ssh, and take that away again afterwards.
+#
+# Usage (on the machine being upgraded, TARGET, at its keyboard):
+#   sudo controller-sudo enable    write /etc/sudoers.d/90-controller-upgrade
+#   sudo controller-sudo disable   remove it; sudo asks for a password again
+#   sudo controller-sudo status    say whether it is in place
+#
+# While it is enabled, anything running as that user can use sudo, so
+# disable it as soon as the upgrade is done.  It also warns if the SSH
+# server still takes passwords: CONTROLLER should get in with a key only.
+
+set -u
+FILE=/etc/sudoers.d/90-controller-upgrade
+
+die() { echo "controller-sudo: $*" >&2; exit 1; }
+
+[ "$(id -u)" = 0 ] || die "run it with sudo: sudo $0 ${1:-enable}"
+user=${SUDO_USER-}
+[ -n "$user" ] && [ "$user" != root ] ||
+    die "run it with sudo from your own login, not as root."
+
+# Succeed if $user can use sudo with no password.
+no_password() { sudo -u "$user" sudo -k -n true 2>/dev/null; }
+
+warn_ssh() {
+    command -v sshd >/dev/null || return 0
+    if sshd -T 2>/dev/null | grep -qx 'passwordauthentication yes'; then
+        echo "controller-sudo: WARNING: the SSH server still accepts passwords;" \
+            "with sudo open, it should take keys only (sshd-key-only.conf)." >&2
+    fi
+}
+
+case ${1-} in
+    enable)
+        tmp=$(mktemp) || die "could not make a temporary file."
+        trap 'rm -f "$tmp"' EXIT
+        printf '# Written by controller-sudo on %s; remove with: sudo controller-sudo disable\n%s ALL=(ALL) NOPASSWD: ALL\n' \
+            "$(date '+%F %T')" "$user" >"$tmp"
+        visudo -cqf "$tmp" || die "the new sudoers file did not check out; nothing changed."
+        install -o root -g root -m 440 "$tmp" "$FILE" || die "could not write $FILE."
+        if no_password; then
+            echo "controller-sudo: enabled: $user can use sudo with no password."
+        else
+            rm -f "$FILE"
+            die "sudo still asks $user for a password; $FILE removed again."
+        fi
+        warn_ssh
+        ;;
+    disable)
+        if [ -e "$FILE" ]; then
+            rm -f "$FILE" || die "could not remove $FILE."
+        fi
+        if no_password; then
+            die "$user can still use sudo with no password (some other sudoers rule)."
+        fi
+        echo "controller-sudo: disabled: sudo asks $user for a password again."
+        ;;
+    status)
+        if [ -e "$FILE" ]; then
+            echo "controller-sudo: enabled ($FILE):"
+            grep -v '^#' "$FILE"
+        else
+            echo "controller-sudo: disabled (no $FILE)."
+        fi
+        ;;
+    *)
+        die "usage: sudo controller-sudo enable | disable | status"
+        ;;
+esac
