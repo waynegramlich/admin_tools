@@ -34,7 +34,9 @@ settings and skills through `~/.claude/`.
 
 `run_claude CARD target NAME`, run on one laptop (CONTROLLER), makes
 `ssh target` reach laptop NAME (TARGET), then starts Claude in the
-admin folder, told to read its `Next_Step.md`:
+admin folder, told to read its `Next_Step.md`.  Claude gets the two
+names in the environment variables `UPGRADE_TARGET` and
+`UPGRADE_CONTROLLER`, so the notes never need to name the machines.
 
 * If NAME's own system answers `ssh`, it uses that, after syncing the
   admin folder with `mirror`.

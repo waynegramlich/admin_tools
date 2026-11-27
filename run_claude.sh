@@ -76,7 +76,9 @@ Using a card:
                                  drive booted on it (prints one line to
                                  type there); syncs the AI context, then
                                  starts Claude at Next_Step.md in the
-                                 admin folder (see README.md)
+                                 admin folder (see README.md), with
+                                 UPGRADE_TARGET and UPGRADE_CONTROLLER
+                                 set to the two machines' names
   The card name can be in any case (Blue, GREEN).
 
 Managing cards (listed in $accounts):
@@ -784,8 +786,9 @@ $target_name's copy is at /mnt/laptop$HOME/$admin_rel"
     local prompt="You are Claude on CONTROLLER ($me), in charge of the \
 work on TARGET ($target_name).  \`ssh target\` reaches \
 TARGET's $how.  You are in this machine's copy of the admin folder.  \
-Before anything else, read Next_Step.md (and the briefing it names, if \
-any).  $next"
+The environment variables UPGRADE_TARGET and UPGRADE_CONTROLLER hold \
+these two names.  Before anything else, read Next_Step.md (and the \
+briefing it names, if any).  $next"
     [ -n "$warn" ] && prompt="$prompt  run_claude warned: $warn."
     if [ $test = yes ]; then
         prompt="$prompt  This is only a test: run \`ssh target \
@@ -793,8 +796,10 @@ any).  $next"
 on the USB drive, \`ssh target findmnt /mnt/laptop\`), tell me what they \
 print, and do not start the next step."
     fi
+    export UPGRADE_TARGET=$target_name UPGRADE_CONTROLLER=$me
     if [ -n "${RUN_CLAUDE_TARGET_NO_CLAUDE-}" ]; then
-        printf '\nWould start Claude in %s with:\n%s\n' "$admin" "$prompt"
+        printf '\nWould start Claude in %s, with UPGRADE_TARGET=%s and UPGRADE_CONTROLLER=%s, and:\n%s\n' \
+            "$admin" "$UPGRADE_TARGET" "$UPGRADE_CONTROLLER" "$prompt"
         return 0
     fi
     cd "$admin" || die "can't go to $admin."
@@ -1039,7 +1044,8 @@ EOF
     local want="reaches laptop.s own system \(tester@laptop\.local\).*"
     want+="~/$adm: remote -> controller.*same AI context.*"
     want+="WARNING: tmux is not installed on laptop.*Next: U8.*"
-    want+="Would start Claude in [^ ]*/$adm with:.*own system \(user tester; "
+    want+="Would start Claude in [^ ]*/$adm, with UPGRADE_TARGET=laptop and "
+    want+="UPGRADE_CONTROLLER=controller, and:.*own system \(user tester; "
     want+="sudo there needs no password\).*Next: U8.*only a test: "
     RC_SUDO_OK=1 RUN_CLAUDE_TARGET_NO_CLAUDE=1 rc 0 "$want" blue target laptop --test
     is "target: ~/.ssh/config includes target.conf" \
