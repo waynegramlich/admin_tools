@@ -1,0 +1,46 @@
+#!/bin/sh
+# NetworkManager dispatcher script: run the hotspot while a wired connection
+# is up.  Otherwise, leave the wifi adapter free to join a wifi network.
+#
+# Install with:
+#   sudo install -o root -g root -m 755 90-wifi-mode /etc/NetworkManager/dispatcher.d/
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+HOTSPOT=laptop-hotspot
+INTERFACE=$1
+ACTION=$2
+
+# Only wired interfaces going up or down can change the mode.
+case "$INTERFACE" in
+    en*|eth*) ;;
+    *) exit 0 ;;
+esac
+case "$ACTION" in
+    up|down) ;;
+    *) exit 0 ;;
+esac
+
+# Succeed if any connected wired device has a gateway.
+wired_is_up() {
+    for device in $(nmcli -t -f DEVICE,TYPE,STATE device |
+                    awk -F: '$2 == "ethernet" && $3 == "connected" { print $1 }'); do
+        if [ -n "$(nmcli -g IP4.GATEWAY device show "$device")" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+hotspot_is_active() {
+    nmcli -t -f NAME connection show --active | grep -qx "$HOTSPOT"
+}
+
+if wired_is_up; then
+    if ! hotspot_is_active; then
+        logger -t wifi-mode "$INTERFACE $ACTION: wired is up, starting $HOTSPOT"
+        nmcli --wait 30 connection up "$HOTSPOT" 2>&1 | logger -t wifi-mode
+    fi
+elif hotspot_is_active; then
+    logger -t wifi-mode "$INTERFACE $ACTION: wired is down, stopping $HOTSPOT"
+    nmcli --wait 30 connection down "$HOTSPOT" 2>&1 | logger -t wifi-mode
+fi

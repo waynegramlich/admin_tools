@@ -1,0 +1,83 @@
+#!/bin/bash
+# Set the display layout for this laptop (KDE Plasma 5.27 on X11).
+#
+# HDMI-A-0 connected: mirror.  HDMI stays at its native 1920x1080 and is
+#   primary; the laptop panel (eDP, 1600x900) shows the same 1920x1080
+#   picture, scaled down, so full screen fills both corner to corner.
+#   HDMI gets TearFree on: the scaling makes X draw the cursor itself,
+#   and without TearFree the HDMI cursor flickers wherever the screen
+#   under it is redrawn (e.g. the top of Firefox).  The scaled panel
+#   gets TearFree on its own ("auto").
+# HDMI-A-0 not connected: the laptop panel alone, unscaled.
+#
+# KDE's own layout restore (the `kscreen` kded module) is turned off,
+# because on X11 it cannot scale a mirrored screen and it kept putting
+# back an overlapping, unscaled layout.
+#
+# kscreen can still be loaded on demand (e.g. by the Display Configuration
+# tray applet), and then it puts its layout back with no hotplug.  So
+# --watch also listens for RandR changes, and puts our layout back
+# whenever it is not the one we want.
+#
+# Usage: display-layout          Set the layout once.
+#        display-layout --watch  Set it, then again whenever a display
+#                                hotplug or RandR change leaves a
+#                                different layout (run at login by
+#                                autostart).
+
+# On Wayland (Kubuntu 26.04 and later) KDE does the mirroring, and the
+# xrandr/xev here would only see X's stand-in outputs: do nothing.
+[ "${XDG_SESSION_TYPE-}" = wayland ] && exit 0
+
+HDMI="HDMI-A-0"
+PANEL=eDP
+
+# Succeed when the layout is already the one that apply() sets.
+layout_ok() {
+    local q
+    q=$(xrandr --query)
+    if grep -q "^$HDMI connected" <<<"$q"; then
+        grep -q "^$HDMI connected primary 1920x1080+0+0" <<<"$q" &&
+            grep -q "^$PANEL connected 1920x1080+0+0" <<<"$q" &&
+            xrandr --verbose |
+                sed -n "/^$HDMI /,/^[^[:space:]]/p" |
+                grep -q 'TearFree: on'
+    else
+        grep -q "^$PANEL connected primary 1600x900+0+0" <<<"$q"
+    fi
+}
+
+apply() {
+    if xrandr --query | grep -q "^$HDMI connected"; then
+        xrandr --output "$HDMI" --mode 1920x1080 --pos 0x0 --primary \
+                   --set TearFree on \
+               --output "$PANEL" --mode 1600x900 --scale-from 1920x1080 \
+                   --pos 0x0
+    else
+        xrandr --output "$HDMI" --off \
+               --output "$PANEL" --mode 1600x900 --scale 1x1 --pos 0x0 \
+                   --primary
+    fi
+}
+
+apply
+[ "$1" = "--watch" ] || exit 0
+
+# Each change sends a burst of events; wait for them to settle, then
+# put the layout back if it is wrong.  Our own xrandr call sends RandR
+# events too, but then the layout is right, so nothing more is done.
+#
+# When the X session ends, xev exits; then stop udevadm too, so that the
+# watcher exits instead of living on (under systemd --user) into the
+# next login, where a second watcher would be started.
+{
+    udevadm monitor --udev --subsystem-match=drm &
+    xev -root -event randr &
+    wait -n
+    jobs -p | xargs -r kill 2>/dev/null
+} | while read -r _; do
+    sleep 2
+    # Skip the rest of a burst that came during the sleep.
+    while read -r -t 1 _; do :; done
+    layout_ok || apply
+done
