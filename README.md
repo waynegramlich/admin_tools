@@ -8,7 +8,6 @@ Code's help.  Each one explains itself at the top of the file.
 | `run_claude.sh` | Runs Claude Code on one of several Claude accounts, keeps an AI context folder the same on two machines (`mirror`), and lets Claude on one laptop take charge of another over `ssh` (`target`). |
 | `backup.sh` | Backs up the whole system disk to a USB stick with `rsync`, showing progress. |
 | `bin/90-wifi-mode` | NetworkManager dispatcher script: runs a Wi-Fi hotspot while a wired connection is up. |
-| `bin/display-layout` | Mirrors the laptop panel and an HDMI monitor on KDE Plasma under X11 (does nothing on Wayland). |
 | `bin/controller-sudo` | `sudo controller-sudo enable` lets you use `sudo` without a password while another machine drives an upgrade over `ssh`; `disable` takes it away again. |
 | `sshd-key-only.conf` | SSH server settings that allow keys only, never passwords. |
 
