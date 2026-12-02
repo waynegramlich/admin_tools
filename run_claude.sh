@@ -61,7 +61,9 @@ Using a card:
   run_claude CARD                start Claude Code
   run_claude CARD --continue     carry on the last conversation in this
                                  folder (any other options go to \`claude\`)
-  run_claude CARD -p "PROMPT"    one prompt, print the answer, exit
+  run_claude CARD --resume [ID]  pick a past conversation in this folder
+                                 to carry on (or go straight to session ID)
+  run_claude CARD -p "PROMPT"   one prompt, print the answer, exit
   run_claude CARD -p /usage      how much of CARD's allowance is used
   run_claude CARD login          sign in: claude.ai opens in a Firefox
                                  private window, CARD's email is filled in
@@ -110,6 +112,15 @@ Each card's settings are in ~/.claude-CARD/.  All cards share past
 sessions and memory, settings.json, skills/ and the up-arrow history,
 kept in ~/.claude/.  Before starting, it says which account the folder
 is signed in to, and warns if that is not CARD's account.
+
+Resuming a suspended session:
+  Ctrl+Z puts a running Claude Code in the background; \`fg\` (in the
+  same terminal) brings it back just as it was.  A session that has
+  ended (closed, crashed, or out of allowance) can be carried on with
+  --continue (the last one) or --resume (choose one), run from the same
+  folder it was started in.  Because all cards share past sessions, it
+  can be carried on with a different card, e.g. when one card's
+  allowance runs out:  run_claude GREEN --continue
 
 Details: $(dirname "$self")/README.md
 EOF
